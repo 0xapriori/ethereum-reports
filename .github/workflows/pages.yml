@@ -27,6 +27,27 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      # The site is retired. Every report now lives on crediblecommitments.xyz at
+      # /reports/<category>/<slug>/, the same path with /reports in front. This step
+      # replaces each built page with a stub that forwards to its new address, so
+      # old links keep working. Remove this step to bring the old site back.
+      - name: Replace every page with a redirect to crediblecommitments.xyz
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" _site
+          NEW="https://crediblecommitments.xyz/reports"
+          stub() {
+            printf '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n<title>Moved to Credible Commitments</title>\n<link rel="canonical" href="%s">\n<meta http-equiv="refresh" content="0; url=%s">\n<script>location.replace("%s"+location.hash)</script>\n</head><body><p>This page has moved to <a href="%s">%s</a>.</p></body></html>\n' "$1" "$1" "$1" "$1" "$1" > "$2"
+          }
+          find _site -name '*.html' | while read -r f; do
+            rel="${f#_site}"
+            rel="${rel%index.html}"
+            case "$rel" in
+              /|/404.html) stub "$NEW/" "$f" ;;
+              *) stub "$NEW$rel" "$f" ;;
+            esac
+          done
+          stub "$NEW/" _site/404.html
+          echo "pages replaced: $(find _site -name '*.html' | wc -l)"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
